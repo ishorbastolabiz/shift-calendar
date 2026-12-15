@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- Makes the page fit nicely on phone screens -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shift Calendar</title>
+
+  <!-- ===================== CSS: how the page LOOKS ===================== -->
+  <style>
+    /* Count padding and borders as part of an element's width */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 40px 16px;
+      /* Center the card left to right, but keep it at the top of the page
+         so it doesn't jump when a month has an extra row */
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      font-family: system-ui, sans-serif;
+      color: #1d2733;
+      background: #e4e9ef;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 640px;
+      padding: 28px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: 1.5rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+
+    button {
+      padding: 10px 14px;
+      font: inherit; /* use the same font as the rest of the page */
+      color: white;
+      background: #2b5876;
+      border: 1px solid #2b5876;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1f435b;
+    }
+
+    /* A clear outline for people moving around with the keyboard */
+    button:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid #1a73e8;
+      outline-offset: 4px;
+    }
+
+    /* ----- The three shift colors -----
+       The calendar, the legend, the panel and the settings all use these
+       classes, so changing a color here changes it everywhere. */
+    .shift-D {
+      color: #3d2a00;
+      background: #ffd36b;
+    }
+
+    .shift-N {
+      color: white;
+      background: #2f3373;
+    }
+
+    .shift-O {
+      color: #3f4a54;
+      background: #e8ecf0;
+    }
+
+    /* ----- Month title with a button on each side ----- */
+    .month-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .month-row h2 {
+      text-align: center;
+    }
+
+    /* ----- Legend ----- */
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      margin: 0 0 16px;
+      padding: 0;
+      list-style: none;
+      font-size: 0.9rem;
+    }
+
+    .legend li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+    }
+
+    .swatch-today {
+      border: 3px solid #d4145a;
+    }
+
+    /* ----- The calendar: a grid with 7 equal columns ----- */
+    .weekdays,
+    .days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .weekdays {
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      color: #55616d;
+    }
+
+    .date {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-height: 72px;
+      padding: 5px 6px;
+      /* Every date has a border, so today's colored one doesn't change its size */
+      border: 3px solid transparent;
+    }
+
+    .date-number {
+      font-weight: 700;
+    }
+
+    .shift-word {
+      font-size: 0.85rem;
+    }
+
+    /* Each shift has its own hover color so it keeps its meaning */
+    .shift-D:hover { background: #ffc83f; }
+    .shift-N:hover { background: #40459a; }
+    .shift-O:hover { background: #d9dfe5; }
+
+    .date.today {
+      border-color: #d4145a;
+    }
+
+    .today-label {
+      margin-top: auto; /* pushes the label to the bottom of the cell */
+      padding: 0 4px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: white;
+      background: #d4145a;
+      border-radius: 4px;
+    }
+
+    /* The chosen date gets a dark ring with a white gap inside it */
+    .date.selected {
+      box-shadow: 0 0 0 2px white, 0 0 0 4px #1d2733;
+    }
+
+    /* ----- The panel about the chosen date ----- */
+    .details {
+      margin-top: 20px;
+      padding: 16px;
+      background: #f5f7f9;
+      border-radius: 8px;
+    }
+
+    .details p {
+      margin: 8px 0 0;
+    }
+
+    .shift-badge {
+      display: inline-block;
+      margin-right: 8px;
+      padding: 4px 12px;
+      font-weight: 700;
+      border-radius: 99px;
+    }
+
+    /* ----- Settings ----- */
+    .settings {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #d5dce3;
+    }
+
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .settings label,
+    .settings legend {
+      display: block;
+      margin: 16px 0 6px;
+      padding: 0;
+      font-weight: 600;
+    }
+
+    .settings fieldset {
+      margin: 20px 0 0;
+      padding: 0;
+      border: none;
+    }
+
+    .hint {
+      margin: 0 0 10px;
+      font-size: 0.9rem;
+      color: #55616d;
+    }
+
+    input {
+      padding: 10px 12px;
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #7a8794;
+      border-radius: 8px;
+    }
+
+    /* One row per shift: its name, the start time and the end time */
+    .time-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .time-name {
+      width: 48px; /* the same width for both, so the time boxes line up */
+    }
+
+    .pattern {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .pattern button {
+      padding: 6px 2px;
+      border-color: transparent;
+    }
+
+    .pattern-number {
+      display: block;
+      font-size: 0.75rem;
+    }
+
+    .settings-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .secondary {
+      color: #2b5876;
+      background: white;
+    }
+
+    .secondary:hover {
+      background: #e9f0f5;
+    }
+
+    .message {
+      min-height: 1.5em; /* keeps the space, so the page doesn't jump */
+      margin: 10px 0 0;
+    }
+
+    /* ----- Small phones ----- */
+    @media (max-width: 480px) {
+      body {
+        padding: 12px 8px;
+      }
+
+      .card {
+        padding: 16px 12px;
+      }
+
+      .weekdays,
+      .days {
+        gap: 5px;
+      }
+
+      .date {
+        min-height: 60px;
+        padding: 2px 3px;
+      }
+
+      .today-label {
+        align-self: stretch; /* as wide as the cell */
+        margin-left: -3px;   /* and a little wider, to cover its padding */
+        margin-right: -3px;
+        padding: 0;
+        font-size: 0.6rem;
+        text-align: center;
+      }
+
+      /* The shift name gets its own line, with both time boxes under it */
+      .time-name {
+        width: 100%;
+      }
+
+      .time-row input {
+        flex: 1;
+        min-width: 0; /* allow the boxes to shrink on small phones */
+        padding: 10px 6px;
+      }
+
+      /* Leave only the first letter: D, N or O */
+      .rest-of-word {
+        display: none;
+      }
+    }
+  </style>
+</head>
+
+<!-- ===================== HTML: what is ON the page ===================== -->
+<body>
+  <main class="card">
+    <h1>Shift Calendar</h1>
+
+    <div class="month-row">
+      <button type="button" id="previous-button">Previous</button>
+      <!-- aria-live makes screen readers read out the new month -->
+      <h2 id="month-title" aria-live="polite"></h2>
+      <button type="button" id="next-button">Next</button>
+    </div>
+
+    <ul class="legend">
+      <li><span class="swatch shift-D"></span><span>Day <span id="legend-day-time"></span></span></li>
+      <li><span class="swatch shift-N"></span><span>Night <span id="legend-night-time"></span></span></li>
+      <li><span class="swatch shift-O"></span>Off</li>
+      <li><span class="swatch swatch-today"></span>Today</li>
+    </ul>
+
+    <!-- Each date's own label includes its weekday, so screen readers can
+         skip this row of headings -->
+    <div class="weekdays" aria-hidden="true">
+      <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span>
+      <span>Fri</span><span>Sat</span><span>Sun</span>
+    </div>
+
+    <!-- JavaScript fills this with one button per date -->
+    <div class="days" id="days"></div>
+
+    <section class="details" aria-live="polite">
+      <h2 id="details-date"></h2>
+      <p>
+        <span class="shift-badge" id="details-shift"></span>
+        <span id="details-cycle"></span>
+      </p>
+      <p id="details-time"></p>
+      <p id="details-note" hidden>
+        This is before your start date, so it shows the rotation counted backwards.
+      </p>
+    </section>
+
+    <details class="settings" id="settings">
+      <summary>Settings</summary>
+
+      <!-- "novalidate" lets our own JavaScript show the error message -->
+      <form id="settings-form" novalidate>
+        <label for="start-input">Start date (day 1 of the rotation)</label>
+        <input type="date" id="start-input" min="2000-01-01" max="2099-12-31">
+
+        <fieldset>
+          <legend>Shift times</legend>
+          <p class="hint">If a shift ends earlier than it starts, it ends the next day.</p>
+          <div class="time-row">
+            <span class="time-name">Day</span>
+            <input type="time" id="day-start-input" aria-label="Day shift starts">
+            <span>to</span>
+            <input type="time" id="day-end-input" aria-label="Day shift ends">
+          </div>
+          <div class="time-row">
+            <span class="time-name">Night</span>
+            <input type="time" id="night-start-input" aria-label="Night shift starts">
+            <span>to</span>
+            <input type="time" id="night-end-input" aria-label="Night shift ends">
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>28-day pattern</legend>
+          <p class="hint">Click a day to switch it: Day, Night, Off.</p>
+          <!-- JavaScript fills this with 28 buttons -->
+          <div class="pattern" id="pattern"></div>
+        </fieldset>
+
+        <div class="settings-buttons">
+          <button type="submit">Save</button>
+          <button type="button" class="secondary" id="reset-button">Reset to my original settings</button>
+        </div>
+        <p class="message" id="settings-message" role="status"></p>
+      </form>
+    </details>
+  </main>
+
+  <!-- ================= JavaScript: what the page DOES ================= -->
+  <script>
+    // The main idea: we never store a list of dates. We store only the start
+    // date, the 28-day pattern and the shift times, and work out the shift for
+    // any date from those. The page is just a drawing of the result.
+
+
+    // ---------- STEP 1: The data ----------
+    // D = Day shift, N = Night shift, O = Off
+    const shiftNames = { D: "Day", N: "Night", O: "Off" };
+
+    // Your original rotation. Each row is one week of the cycle.
+    const defaultStartDate = "2026-12-07";
+    const defaultPattern = [
+      "D", "D", "O", "O", "D", "D", "D", // days 1 to 7
+      "O", "O", "D", "D", "O", "O", "O", // days 8 to 14
+      "N", "N", "O", "O", "N", "N", "N", // days 15 to 21
+      "O", "O", "N", "N", "O", "O", "O"  // days 22 to 28
+    ];
+
+    // Times are stored as 24-hour text, because that's what the time boxes in
+    // Settings use. Off days have no times, so there is no "O" here.
+    const defaultTimes = {
+      D: { start: "06:00", end: "18:00" },
+      N: { start: "18:00", end: "06:00" } // ends the next morning
+    };
+
+    const today = new Date(); // with nothing in the brackets, this means "now"
+
+    // We use "let" because these values get replaced as you use the page.
+    let settings = {
+      startDate: defaultStartDate,
+      pattern: defaultPattern,
+      times: defaultTimes
+    };
+    let shownYear = today.getFullYear();
+    let shownMonth = today.getMonth(); // counts from 0: January is 0, December is 11
+    let selectedDate = today;
+
+    // The pattern being edited in Settings. It's a separate copy, so the
+    // calendar doesn't change until you press Save.
+    let draftPattern = [];
+
+
+    // ---------- STEP 2: Find the elements on the page ----------
+    const monthTitle = document.getElementById("month-title");
+    const daysGrid = document.getElementById("days");
+    const detailsDate = document.getElementById("details-date");
+    const detailsShift = document.getElementById("details-shift");
+    const detailsCycle = document.getElementById("details-cycle");
+    const detailsNote = document.getElementById("details-note");
+    const detailsTime = document.getElementById("details-time");
+    const legendDayTime = document.getElementById("legend-day-time");
+    const legendNightTime = document.getElementById("legend-night-time");
+    const settingsBox = document.getElementById("settings");
+    const settingsForm = document.getElementById("settings-form");
+    const startInput = document.getElementById("start-input");
+    const dayStartInput = document.getElementById("day-start-input");
+    const dayEndInput = document.getElementById("day-end-input");
+    const nightStartInput = document.getElementById("night-start-input");
+    const nightEndInput = document.getElementById("night-end-input");
+    const patternGrid = document.getElementById("pattern");
+    const settingsMessage = document.getElementById("settings-message");
+
+
+    // ---------- STEP 3: Save and load with localStorage ----------
+    // localStorage is like a small notebook the browser keeps for this page.
+    // It can only hold text, so JSON.stringify turns our settings into text
+    // and JSON.parse turns the text back into settings.
+    const storageKey = "shift-calendar-settings";
+
+    // Gives back true if saving worked and false if the browser refused
+    function saveSettings() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(settings));
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function loadSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        // Only use the saved settings if they make sense. If there are none,
+        // or they're damaged, we keep the original rotation from STEP 1.
+        if (saved && isValidDateText(saved.startDate) && isValidPattern(saved.pattern)) {
+          settings = {
+            startDate: saved.startDate,
+            pattern: saved.pattern,
+            // Settings saved before this page had shift times don't include
+            // any, so use the original times and keep the rest
+            times: isValidTimes(saved.times) ? saved.times : defaultTimes
+          };
+        }
+      } catch (error) {
+        console.warn("Could not read the saved settings:", error);
+      }
+    }
+
+    function isValidPattern(pattern) {
+      return Array.isArray(pattern)
+        && pattern.length === defaultPattern.length
+        && pattern.every((letter) => ["D", "N", "O"].includes(letter));
+    }
+
+    // Both shifts need a start and an end
+    function isValidTimes(times) {
+      return Boolean(times) && isValidShiftTime(times.D) && isValidShiftTime(times.N);
+    }
+
+    function isValidShiftTime(time) {
+      // Hours 00 to 23, a colon, then minutes 00 to 59
+      const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+      return Boolean(time)
+        && timePattern.test(time.start)
+        && timePattern.test(time.end)
+        && time.start !== time.end;
+    }
+
+
+    // ---------- STEP 4: Working with dates and times ----------
+
+    // Turns text like "2026-12-07" into a JavaScript date.
+    // We don't use new Date("2026-12-07"), because JavaScript reads that as
+    // midnight in UTC (London winter time). In America it is still December 6
+    // at that moment, so the date would be a day early. Giving the year, month
+    // and day as separate numbers means midnight where YOU are.
+    function textToDate(text) {
+      const parts = text.split("-").map(Number); // "2026-12-07" → [2026, 12, 7]
+      return new Date(parts[0], parts[1] - 1, parts[2]); // - 1: months count from 0
+    }
+
+    function isValidDateText(text) {
+      // The pattern between the slashes means "20, 2 digits - 2 digits - 2 digits"
+      if (typeof text !== "string" || !/^20\d\d-\d\d-\d\d$/.test(text)) {
+        return false;
+      }
+      // JavaScript quietly turns impossible dates into real ones (February 31
+      // becomes March 3), so check that the month and day didn't change.
+      const date = textToDate(text);
+      const parts = text.split("-").map(Number);
+      return date.getMonth() === parts[1] - 1 && date.getDate() === parts[2];
+    }
+
+    // Gives every date a whole number that goes up by exactly 1 each day.
+    // A JavaScript date is really a count of milliseconds since January 1, 1970.
+    // Dividing by the milliseconds in a day turns that into a count of days.
+    // Date.UTC matters here: when the clocks change, a local day can last 23 or
+    // 25 hours, but a UTC day always has 24, so the division is always exact.
+    const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+    function getDayNumber(date) {
+      return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / millisecondsPerDay;
+    }
+
+    // The heart of the page: which shift is it on this date?
+    function getShift(date) {
+      const length = settings.pattern.length; // 28
+
+      // 1. How many days after the start date is it?
+      const daysSinceStart = getDayNumber(date) - getDayNumber(textToDate(settings.startDate));
+
+      // 2. % gives the remainder after dividing, which throws away all the
+      //    complete cycles: 30 days after the start, 30 % 28 is 2.
+      //    Before the start date the remainder is negative (-1 % 28 is -1), so
+      //    we add 28 to make it positive (27). The second % 28 brings numbers
+      //    that were already positive back into the range 0 to 27.
+      const index = ((daysSinceStart % length) + length) % length;
+
+      // 3. Lists count from 0 but people count from 1, so index 0 is "day 1".
+      return {
+        letter: settings.pattern[index],
+        cycleDay: index + 1,
+        isBeforeStart: daysSinceStart < 0
+      };
+    }
+
+    function isSameDay(dateA, dateB) {
+      return getDayNumber(dateA) === getDayNumber(dateB);
+    }
+
+    // Writes a date for people to read: "Monday, December 7, 2026"
+    function formatDate(date) {
+      return date.toLocaleDateString("en-US", {
+        weekday: "long", year: "numeric", month: "long", day: "numeric"
+      });
+    }
+
+    // Turns 24-hour text into a time for people to read: "18:00" → "6:00 PM"
+    function formatTime(text) {
+      const [hour, minute] = text.split(":"); // "18:00" → hour "18", minute "00"
+      const half = Number(hour) < 12 ? "AM" : "PM";
+      // The remainder after dividing by 12 turns 18 into 6. Midnight (0) and
+      // noon (12) both give 0, and "|| 12" shows 12 instead of that 0.
+      const hour12 = Number(hour) % 12 || 12;
+      return hour12 + ":" + minute + " " + half;
+    }
+
+    // For example "6:00 AM to 6:00 PM"
+    function formatShiftTime(time) {
+      return formatTime(time.start) + " to " + formatTime(time.end);
+    }
+
+    // Says when a shift ends on the day after it starts. Comparing the text
+    // works because every time has the same shape, so "06:00" comes before "18:00".
+    function getNextDayText(time) {
+      if (time.end > time.start) {
+        return ""; // it ends on the same day
+      }
+      return time.end < "12:00" ? " the next morning" : " the next day";
+    }
+
+
+    // ---------- STEP 5: Draw the calendar and legend ----------
+    function renderCalendar() {
+      const firstDate = new Date(shownYear, shownMonth, 1);
+      monthTitle.textContent = firstDate.toLocaleDateString("en-US", {
+        month: "long", year: "numeric"
+      });
+
+      daysGrid.replaceChildren(); // remove the month that was there before
+
+      // getDay() gives the weekday with Sunday as 0. Our weeks start on Monday,
+      // so this changes it to Monday 0, Tuesday 1 ... Sunday 6. That's also how
+      // many empty cells we need before the 1st.
+      const emptyCells = (firstDate.getDay() + 6) % 7;
+      for (let i = 0; i < emptyCells; i++) {
+        daysGrid.append(document.createElement("div"));
+      }
+
+      // Day 0 of next month is the day before its 1st: the last day of this
+      // month. JavaScript handles 28, 29, 30 and 31 for us.
+      const daysInMonth = new Date(shownYear, shownMonth + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        daysGrid.append(createDateButton(new Date(shownYear, shownMonth, day)));
+      }
+    }
+
+    function renderLegend() {
+      legendDayTime.textContent = formatShiftTime(settings.times.D);
+      legendNightTime.textContent = formatShiftTime(settings.times.N);
+    }
+
+    function createDateButton(date) {
+      const letter = getShift(date).letter;
+      const isToday = isSameDay(date, new Date());
+      const isSelected = isSameDay(date, selectedDate);
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "date shift-" + letter; // for example "date shift-D"
+      button.append(createSpan("date-number", date.getDate()), createShiftWord(letter));
+
+      // The full sentence that screen readers read out
+      let label = formatDate(date) + ": " + shiftNames[letter];
+      if (isToday) {
+        button.classList.add("today");
+        button.setAttribute("aria-current", "date");
+        button.append(createSpan("today-label", "Today"));
+        label += ", today";
+      }
+      button.setAttribute("aria-label", label);
+
+      button.classList.toggle("selected", isSelected);
+      button.setAttribute("aria-pressed", isSelected);
+
+      button.addEventListener("click", () => {
+        selectedDate = date;
+        render();
+        // Drawing again replaced the button you clicked, so put the keyboard
+        // focus on the new one
+        daysGrid.querySelector(".selected").focus();
+      });
+      return button;
+    }
+
+    function createSpan(className, text) {
+      const span = document.createElement("span");
+      span.className = className;
+      span.textContent = text;
+      return span;
+    }
+
+    // Makes the word "Day", "Night" or "Off" in two pieces, so the CSS can
+    // leave only the first letter on small phones
+    function createShiftWord(letter) {
+      const word = createSpan("shift-word", letter);
+      word.append(createSpan("rest-of-word", shiftNames[letter].slice(1)));
+      return word;
+    }
+
+
+    // ---------- STEP 6: Draw the panel about the chosen date ----------
+    function renderDetails() {
+      const shift = getShift(selectedDate);
+      detailsDate.textContent = formatDate(selectedDate);
+      detailsShift.textContent = shiftNames[shift.letter];
+      detailsShift.className = "shift-badge shift-" + shift.letter;
+      detailsCycle.textContent = "Day " + shift.cycleDay + " of " + settings.pattern.length;
+
+      const time = settings.times[shift.letter]; // Off has no time: undefined
+      detailsTime.hidden = !time;
+      detailsTime.textContent = time ? formatShiftTime(time) + getNextDayText(time) : "";
+
+      detailsNote.hidden = !shift.isBeforeStart;
+    }
+
+    // Call this after any change, so the page always matches the data
+    function render() {
+      renderCalendar();
+      renderLegend();
+      renderDetails();
+    }
+
+
+    // ---------- STEP 7: Settings ----------
+    // Puts a start date, pattern and times into the form, without saving them
+    function fillSettingsForm(startDate, pattern, times) {
+      startInput.value = startDate;
+      dayStartInput.value = times.D.start;
+      dayEndInput.value = times.D.end;
+      nightStartInput.value = times.N.start;
+      nightEndInput.value = times.N.end;
+      draftPattern = [...pattern]; // [...] makes a copy, so the original is safe
+      renderPattern();
+    }
+
+    function renderPattern() {
+      patternGrid.replaceChildren();
+      draftPattern.forEach((letter, index) => {
+        const button = document.createElement("button");
+        button.type = "button"; // so clicking it doesn't submit the form
+        button.className = "shift-" + letter;
+        button.append(createSpan("pattern-number", index + 1), createShiftWord(letter));
+        button.setAttribute("aria-label", "Cycle day " + (index + 1) + ": " + shiftNames[letter]);
+        button.addEventListener("click", () => {
+          const nextLetter = { D: "N", N: "O", O: "D" };
+          draftPattern[index] = nextLetter[letter];
+          settingsMessage.textContent = "Not saved yet.";
+          renderPattern();
+          patternGrid.children[index].focus();
+        });
+        patternGrid.append(button);
+      });
+    }
+
+    function handleSave(event) {
+      event.preventDefault(); // stop the browser from reloading the page
+
+      if (!isValidDateText(startInput.value)) {
+        settingsMessage.textContent = "Please choose a start date between 2000 and 2099.";
+        startInput.focus();
+        return;
+      }
+
+      const times = {
+        D: { start: dayStartInput.value, end: dayEndInput.value },
+        N: { start: nightStartInput.value, end: nightEndInput.value }
+      };
+      if (!isValidTimes(times)) {
+        settingsMessage.textContent = "Please fill in all four times. A shift can't start and end at the same time.";
+        (isValidShiftTime(times.D) ? nightStartInput : dayStartInput).focus();
+        return;
+      }
+
+      settings = { startDate: startInput.value, pattern: [...draftPattern], times: times };
+      render();
+      settingsMessage.textContent = saveSettings()
+        ? "Saved."
+        : "The calendar is updated, but your browser wouldn't save it, so it will be lost when you close the page.";
+    }
+
+    function handleReset() {
+      fillSettingsForm(defaultStartDate, defaultPattern, defaultTimes);
+      settingsMessage.textContent = "Original rotation and times filled in. Press Save to use it.";
+    }
+
+
+    // ---------- STEP 8: Connect the buttons and start ----------
+    function changeMonth(amount) {
+      // Month 12 becomes January of the next year, and month -1 becomes
+      // December of the year before. JavaScript works that out for us.
+      const newMonth = new Date(shownYear, shownMonth + amount, 1);
+      shownYear = newMonth.getFullYear();
+      shownMonth = newMonth.getMonth();
+      renderCalendar();
+    }
+
+    document.getElementById("previous-button").addEventListener("click", () => changeMonth(-1));
+    document.getElementById("next-button").addEventListener("click", () => changeMonth(1));
+    document.getElementById("reset-button").addEventListener("click", handleReset);
+    settingsForm.addEventListener("submit", handleSave);
+    // Typing in any box tells the form too, so one listener covers all five
+    settingsForm.addEventListener("input", () => {
+      settingsMessage.textContent = "Not saved yet.";
+    });
+
+    // Opening Settings always starts from what is saved, so changes you left
+    // unsaved last time are forgotten
+    settingsBox.addEventListener("toggle", () => {
+      if (settingsBox.open) {
+        fillSettingsForm(settings.startDate, settings.pattern, settings.times);
+        settingsMessage.textContent = "";
+      }
+    });
+
+    loadSettings();
+    render();
+  </script>
+</body>
+</html>
